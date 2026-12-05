@@ -22,7 +22,7 @@ function show(){
   if(state.mode)el('mode').value=state.mode;
   if(state.prompt)el('prompt').value=state.prompt;
   const live=el('mode').value==='poke',locked=!!state.mode;
-  el('hint').textContent=live?(state.configured?'Each turn calls your provider account.':'Set PLATFORM_API_KEY and restart to enable live inference.'):'Fixed motion in the physics simulator. No API key needed.';
+  el('hint').textContent=live?(state.configured?'Each turn calls your provider account.':'Set POKE_API_KEY and restart to enable live inference.'):'Fixed motion in the physics simulator. No API key needed.';
   el('prompt').disabled=!live||busy||locked;
   el('step').disabled=busy||!state.active||(live&&(!state.configured||!el('prompt').value.trim()));
   el('mode').disabled=busy||locked;

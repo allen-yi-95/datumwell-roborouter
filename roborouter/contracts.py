@@ -34,7 +34,7 @@ def joints(first, second):
 
 MODELS = {
     "poke-aurora": Spec(
-        "PLATFORM_API_KEY",
+        "POKE_API_KEY",
         "UR5e",
         ("wrist",),
         (640, 360),

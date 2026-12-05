@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rename the Poke-Aurora credential from `PLATFORM_API_KEY` to `POKE_API_KEY` in the SDK, CLI and Playground. Set the new variable to your existing provider key.
+
 - Identify Datumwell as the project maintainer in the README and package metadata.
 
 ## 0.1.0 — 2026-12-05
