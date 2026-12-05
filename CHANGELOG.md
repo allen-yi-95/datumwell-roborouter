@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Rename the GitHub repository to `datumwell-roborouter` and update the installation guide, Playground link and package homepage.
+- Upgrade MuJoCo from 3.3.7 to 4.1.0. Add a WASM 3D viewport, draggable tabletop fruit before a run, and live sensor frames during each turn.
+
 - Add continuous Run alongside Run one turn. Stop after the current turn or let the session reach its limit.
 
 - Show the blocking setting and how to fix it next to disabled Playground run controls.
