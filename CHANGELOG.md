@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Identify Datumwell as the project maintainer in the README and package metadata.
+
 ## 0.1.0 — 2026-12-05
 
 - Direct, bring-your-own-key Python and CLI inference for Poke-Aurora, Dream-1, Dexmal DM0.5 and WALL-OSS-1.0. Each result identifies its hardware profile, coordinate frame, units and channel order.
