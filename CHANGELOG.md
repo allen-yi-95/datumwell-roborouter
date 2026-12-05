@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Rename the GitHub repository to `datumwell-roborouter` and update the installation guide, Playground link and package homepage.
+- Add a selectable, draggable pick-and-place library with seven objects and four open containers in all four simulated robot scenes. Render the shared prop geometry with material-specific finishes and shadows in the interactive overview.
+
 - Upgrade MuJoCo from 3.3.7 to 4.1.0. Add a WASM 3D viewport, draggable tabletop fruit before a run, and live sensor frames during each turn.
 
 - Add continuous Run alongside Run one turn. Stop after the current turn or let the session reach its limit.
