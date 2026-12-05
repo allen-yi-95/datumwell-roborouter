@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roborouter"
+version = "0.1.0"
+description = "Run robotics policies through your own provider account"
+requires-python = ">=3.12"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "licenses/*/LICENSE"]
+dependencies = ["msgpack>=1.1,<2", "websockets>=15,<16", "httpx>=0.28,<0.29", "pillow>=10"]
+
+[project.optional-dependencies]
+playground = ["mujoco==3.3.7", "numpy", "scipy"]
+
+[project.scripts]
+roborouter = "roborouter.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["roborouter*"]
+
+[tool.setuptools.package-data]
+"roborouter.playground" = ["*.html", "*.json"]

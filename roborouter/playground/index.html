@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoboRouter Playground</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#18382e;background:#f5f5ee}main{max-width:1160px;margin:auto;padding:clamp(20px,5vw,64px) 20px}h1{margin:0 0 24px;font-size:clamp(28px,4vw,46px);line-height:1.1;letter-spacing:-.045em}section{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(250px,1fr);gap:32px}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#21362e;border-radius:12px}figcaption,footer{margin:10px 0;color:#4a6054}aside{display:grid;align-content:start;gap:14px}label{display:grid;gap:4px;font-weight:600}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #b0bdae;border-radius:6px;background:#fff;padding:8px 12px}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button.primary{background:#244b3d;color:white}textarea{width:100%;resize:vertical}.buttons{display:flex;gap:8px;flex-wrap:wrap}small{display:block;color:#4c5d51}pre{white-space:pre-wrap;overflow-wrap:anywhere}output{display:block;min-height:1.5em}details{margin-top:24px}@media(max-width:720px){section{grid-template-columns:1fr;gap:14px}}
+</style>
+<main><h1>RoboRouter Playground</h1><section><figure><img id="view" alt="MuJoCo tabletop view"><figcaption>UR5e · Robotiq 2F-85</figcaption>
+<div class="buttons"><button id="overview">Overview</button><button id="wrist">Wrist camera</button><button id="replay">Replay last turn</button></div></figure>
+<aside><label>Run mode<select id="mode"><option value="script">Offline · scripted motion</option><option value="poke">Poke-Aurora · provider API</option></select></label><small id="hint"></small>
+<label>Table layout<select id="layout"></select></label>
+<label>Instruction<textarea id="prompt" rows="2">Place the banana on the plate.</textarea></label>
+<div class="buttons"><button class="primary" id="step">Run one turn</button><button id="reset">Reset</button><button id="stop">End session</button></div>
+<output id="status" aria-live="polite">Loading scene…</output></aside></section>
+<details><summary>Run the same settings from the CLI</summary><pre id="cmd"></pre></details></main>
+<script>
+const el=id=>document.getElementById(id);
+let state,busy=false,camera='overview',timer;
+for(let i=0;i<10;i++)el('layout').add(new Option(String(i+1),String(i)));
+function show(){
+  clearInterval(timer);
+  el('view').src=state[camera];
+  if(state.mode)el('mode').value=state.mode;
+  if(state.prompt)el('prompt').value=state.prompt;
+  const live=el('mode').value==='poke',locked=!!state.mode;
+  el('hint').textContent=live?(state.configured?'Each turn calls your provider account.':'Set PLATFORM_API_KEY and restart to enable live inference.'):'Fixed motion in the physics simulator. No API key needed.';
+  el('prompt').disabled=!live||busy||locked;
+  el('step').disabled=busy||!state.active||(live&&(!state.configured||!el('prompt').value.trim()));
+  el('mode').disabled=busy||locked;
+  el('stop').disabled=busy||!state.active;
+  el('reset').disabled=busy;el('layout').disabled=busy;
+  el('replay').disabled=busy||!state.frames.length;
+  const placed=Object.entries(state.placements).map(([fruit,dish])=>fruit+' → '+dish);
+  el('status').textContent=busy?'Running…':(state.active?'Turn '+state.turn+' / 12':'Session ended')+(placed.length?' · '+placed.join(', '):'');
+  const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
+  el('cmd').textContent='roborouter run --layout '+(state.seed+1)+' --turns 1 --mode '+el('mode').value+(live?' --prompt '+quote(el('prompt').value):'');
+}
+async function update(path,args={}){
+  if(busy||!state)return;
+  busy=true;show();let error;
+  try{
+    const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...args,version:state.version})});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.error||'Request failed.');
+    state=data;
+  }catch(e){
+    error=e.message;
+    try{state=await (await fetch('/state')).json()}catch{}
+  }finally{busy=false;el('layout').value=String(state.seed);show();if(error)el('status').textContent=error;}
+}
+el('mode').onchange=show;el('prompt').oninput=show;
+el('step').onclick=()=>update('step',{mode:el('mode').value,prompt:el('prompt').value});
+el('reset').onclick=el('layout').onchange=()=>update('reset',{seed:Number(el('layout').value)});
+el('stop').onclick=()=>update('stop');
+for(const k of ['overview','wrist'])el(k).onclick=()=>{camera=k;show()};
+el('replay').onclick=()=>{clearInterval(timer);let i=0;timer=setInterval(()=>{if(i>=state.frames.length){show();return}el('view').src=state.frames[i++]},150)};
+fetch('/state').then(r=>r.json()).then(s=>{state=s;el('layout').value=String(s.seed);show()}).catch(()=>el('status').textContent='Could not load the local simulator.');
+</script></html>
