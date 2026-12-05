@@ -1,0 +1,75 @@
+import argparse
+import json
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="roborouter")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("assets", help="Download and verify the robot meshes")
+    web = commands.add_parser("playground", help="Launch the local MuJoCo UI")
+    web.add_argument("--port", type=int, default=8765)
+    run = commands.add_parser("run", help="Run the same scene from the terminal")
+    run.add_argument("--mode", choices=["script", "poke"], default="script")
+    run.add_argument("--prompt", default="Place the banana on the plate.")
+    run.add_argument("--turns", type=int, choices=range(1, 13), default=1)
+    run.add_argument("--layout", type=int, choices=range(1, 11), default=1)
+    commands.add_parser("models", help="List model IDs and hardware profiles")
+    infer = commands.add_parser(
+        "infer", help="Request one action chunk from a provider"
+    )
+    infer.add_argument("--model", required=True)
+    infer.add_argument("--instruction", required=True)
+    infer.add_argument(
+        "--observation", required=True, help="Path to an observation JSON file"
+    )
+    args = parser.parse_args()
+    if args.command == "models":
+        from .contracts import MODELS
+
+        for model, spec in MODELS.items():
+            print(f"{model}  {spec.hardware}  {spec.env}")
+        return
+    if args.command == "infer":
+        from dataclasses import asdict
+        from pathlib import Path
+        from .sdk import RoboRouter
+
+        result = RoboRouter().infer(
+            model=args.model,
+            instruction=args.instruction,
+            observation=json.loads(Path(args.observation).read_text()),
+        )
+        print(json.dumps(asdict(result), allow_nan=False))
+        return
+    from .playground.install_assets import main as install
+
+    install()
+    if args.command == "assets":
+        return
+    if args.command == "playground":
+        from .playground.web import serve
+
+        serve(args.port)
+    else:
+        from .playground.bench import Bench
+
+        bench = Bench()
+        try:
+            bench.reset(args.layout - 1)
+            for _ in range(args.turns):
+                bench.step(args.mode, args.prompt)
+                print(
+                    json.dumps(
+                        {
+                            "mode": args.mode,
+                            "turn": bench.turn,
+                            "placements": bench.frame["placements"],
+                        }
+                    )
+                )
+        finally:
+            bench.close()
+
+
+if __name__ == "__main__":
+    main()

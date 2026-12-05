@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0 — 2026-12-05
+
+- Direct, bring-your-own-key Python and CLI inference for Poke-Aurora, Dream-1, Dexmal DM0.5 and WALL-OSS-1.0. Each result identifies its hardware profile, coordinate frame, units and channel order.
+- Local UR5e MuJoCo Playground with wrist and overview cameras, 10 reproducible layouts, scripted offline motion and interactive Poke sessions.
+- Live acceptance results and the first tabletop placement outcome are recorded in the README. CI uses controlled provider responses and real local physics.
