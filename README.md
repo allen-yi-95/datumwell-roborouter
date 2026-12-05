@@ -1,6 +1,8 @@
 # RoboRouter
 
-A Python client for robotics inference APIs. Bring a provider key, send an instruction and a camera observation, and get an action chunk with its coordinate frame, channel order and units. Calls go directly from your machine to the selected provider.
+<a href="https://datumwell.io"><img src="assets/datumwell-logo.png" alt="Datumwell" width="174"></a>
+
+RoboRouter is an open-source Python client for robotics inference APIs, built and maintained by [Datumwell](https://datumwell.io). Bring a provider key, send an instruction and a camera observation, and get an action chunk with its coordinate frame, channel order and units. Calls go directly from your machine to the selected provider.
 
 | Model ID | Hardware profile | Required cameras | API key |
 | --- | --- | --- | --- |
