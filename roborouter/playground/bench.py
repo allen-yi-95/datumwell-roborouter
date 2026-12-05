@@ -1,8 +1,12 @@
 import os
 from uuid import uuid4
 
+from ..contracts import MODELS
 from ..poke import PokeSession
 from .tabletop import Tabletop
+
+
+POKE_KEY_ENV = MODELS["poke-aurora"].env
 
 
 class Bench:
@@ -37,8 +41,8 @@ class Bench:
             raise ValueError("Choose a mode and enter a short instruction.")
         if self.mode and (mode, prompt) != (self.mode, self.prompt):
             raise ValueError("Reset before changing the task or mode.")
-        if mode == "poke" and not os.getenv("PLATFORM_API_KEY"):
-            raise ValueError("Set PLATFORM_API_KEY before starting the Playground.")
+        if mode == "poke" and not os.getenv(POKE_KEY_ENV):
+            raise ValueError(f"Set {POKE_KEY_ENV} before starting the Playground.")
         self.mode, self.prompt = mode, prompt
         try:
             if mode == "script":
@@ -48,7 +52,7 @@ class Bench:
                 actions = [target] * 18
             else:
                 if self.session is None:
-                    self.session = self.factory(os.environ["PLATFORM_API_KEY"], os.getenv("PLATFORM_MODEL")).__enter__()
+                    self.session = self.factory(os.environ[POKE_KEY_ENV], os.getenv("PLATFORM_MODEL")).__enter__()
                 actions = self.session.infer(prompt, self.frame["state"], self.frame["wrist"])
             self.frame = self.sim.tick(self.frame["checkpoint"], actions, self.seed)
             if self.session:
@@ -72,7 +76,7 @@ class Bench:
         return {**{k: self.frame[k] for k in ("overview", "wrist", "frames", "placements")},
                 "turn": self.turn, "version": self.version, "active": self.active,
                 "seed": self.seed, "mode": self.mode, "prompt": self.prompt,
-                "configured": bool(os.getenv("PLATFORM_API_KEY"))}
+                "configured": bool(os.getenv(POKE_KEY_ENV))}
 
     def close(self):
         try:

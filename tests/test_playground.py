@@ -45,7 +45,7 @@ class PlaygroundTests(unittest.TestCase):
 
         def factory(key, model):
             return PokeSession(key, model, transport=httpx.MockTransport(handle))
-        with patch.object(socket.socket, 'connect', side_effect=AssertionError('Network access')), patch.dict(os.environ, {'PLATFORM_API_KEY':'fixture','PLATFORM_MODEL':'poke-test'}):
+        with patch.object(socket.socket, 'connect', side_effect=AssertionError('Network access')), patch.dict(os.environ, {'POKE_API_KEY':'fixture','PLATFORM_MODEL':'poke-test'}):
             b = Bench(factory)
             try:
                 first = b.frame['checkpoint']

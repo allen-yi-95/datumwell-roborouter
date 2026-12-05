@@ -149,6 +149,17 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode_wall({"embodiment": "franka", "valid_rows": 1})
 
+    def test_poke_uses_provider_specific_key(self):
+        observation = make_observation("poke-aurora")
+        client = RoboRouter.from_env()
+        with patch.dict("os.environ", clear=True), self.assertRaisesRegex(ValueError, "Set POKE_API_KEY"):
+            client.infer(model="poke-aurora", instruction="hold", observation=observation)
+        with patch.dict("os.environ", {"POKE_API_KEY": "fixture"}, clear=True), patch("roborouter.sdk.PokeSession") as session:
+            session.return_value.__enter__.return_value.infer.return_value = [observation["state"]]
+            result = client.infer(model="poke-aurora", instruction="hold", observation=observation)
+            session.assert_called_once_with("fixture", None)
+            self.assertEqual(result.actions, [observation["state"]])
+
     def test_common_entry_rejects_mismatched_cameras_before_network(self):
         with patch.dict("os.environ", clear=True):
             with self.assertRaisesRegex(ValueError, "requires images"):
