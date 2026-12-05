@@ -9,7 +9,8 @@ def main():
     web = commands.add_parser("playground", help="Launch the local MuJoCo UI")
     web.add_argument("--port", type=int, default=8765)
     run = commands.add_parser("run", help="Run the same scene from the terminal")
-    run.add_argument("--mode", choices=["script", "poke"], default="script")
+    run.add_argument("--mode", choices=["script", "poke", "dream-1"], default="script")
+    run.add_argument("--hardware", choices=["ur5e", "so101", "yam", "fr3"], default="ur5e")
     run.add_argument("--prompt", default="Place the banana on the plate.")
     run.add_argument("--turns", type=int, choices=range(1, 13), default=1)
     run.add_argument("--layout", type=int, choices=range(1, 11), default=1)
@@ -51,19 +52,19 @@ def main():
 
         serve(args.port)
     else:
-        from .playground.bench import Bench
+        from .playground.studio import Studio
 
-        bench = Bench()
+        bench = Studio()
         try:
-            bench.reset(args.layout - 1)
+            bench.reset(args.hardware, args.layout - 1)
             for _ in range(args.turns):
-                bench.step(args.mode, args.prompt)
+                bench.step("poke-aurora" if args.mode == "poke" else args.mode, args.prompt)
                 print(
                     json.dumps(
                         {
                             "mode": args.mode,
                             "turn": bench.turn,
-                            "placements": bench.frame["placements"],
+                            "placements": bench.placements,
                         }
                     )
                 )

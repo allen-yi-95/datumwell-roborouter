@@ -34,5 +34,13 @@ def main():
     print("Verified", len(manifest["files"]), "licensed assets at", manifest["commit"])
 
 
+def install_hardware(folder):
+    """Install just the selected arm, using the same pinned Menagerie revision."""
+    groups = json.loads((HERE / "hardware-assets.json").read_text())
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(install, groups[folder].items()))
+    return target / "models" / folder
+
+
 if __name__ == "__main__":
     main()

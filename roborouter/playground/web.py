@@ -2,11 +2,20 @@ import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+from ..contracts import MODELS
+from ..observations import make_observation
 from ..poke import ProviderError
-from .bench import Bench
+from .studio import Studio
+
+STATIC = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/studio.css": ("studio.css", "text/css"),
+    "/studio.js": ("studio.js", "text/javascript"),
+    "/datumwell-logo.png": ("datumwell-logo.png", "image/png"),
+}
 
 
-def serve(port):
+def make_handler(studio):
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, body, kind="application/json"):
             data = json.dumps(body).encode() if kind == "application/json" else body
@@ -15,6 +24,11 @@ def serve(port):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "DENY")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+            )
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(data)
 
@@ -24,44 +38,105 @@ def serve(port):
         def do_GET(self):
             if not self.local_host():
                 return self.reply(403, {"error": "Use the printed loopback address."})
-            if self.path == "/":
-                return self.reply(200, Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
+            if self.path in STATIC:
+                name, mime = STATIC[self.path]
+                return self.reply(
+                    200, Path(__file__).with_name(name).read_bytes(), mime
+                )
+            if self.path.startswith("/example/"):
+                model = self.path.removeprefix("/example/")
+                if model in MODELS:
+                    return self.reply(200, make_observation(model))
             if self.path == "/state":
-                return self.reply(200, bench.view())
+                return self.reply(200, studio.view())
             self.reply(404, {})
 
         def do_POST(self):
-            if not self.local_host() or self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+            if (
+                not self.local_host()
+                or self.headers.get("Origin")
+                != f"http://127.0.0.1:{self.server.server_port}"
+            ):
                 return self.reply(403, {})
             if self.headers.get_content_type() != "application/json":
                 return self.reply(415, {})
+            if self.path not in ("/step", "/reset", "/stop", "/predict"):
+                return self.reply(404, {})
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                if not 0 < length <= 8192:
-                    return self.reply(413, {})
+                limit = 12_000_000 if self.path == "/predict" else 8192
+                if not 0 < length <= limit:
+                    return self.reply(413, {"error": "Request exceeds the size limit."})
                 args = json.loads(self.rfile.read(length))
-                if not isinstance(args, dict) or args.get("version") != bench.version:
-                    return self.reply(409, {"error": "Scene changed. Refresh before continuing."})
-                if self.path == "/step":
-                    bench.step(args.get("mode"), args.get("prompt"))
-                elif self.path == "/reset":
-                    bench.reset(args.get("seed"))
+                if not isinstance(args, dict) or args.get("version") != studio.version:
+                    return self.reply(
+                        409, {"error": "Scene changed. Refresh and try again."}
+                    )
+                key, provider_model = args.get("key"), args.get("provider_model")
+                if any(
+                    v is not None
+                    and (
+                        not isinstance(v, str)
+                        or len(v) > 1024
+                        or not v.isascii()
+                        or not v.isprintable()
+                    )
+                    for v in (key, provider_model)
+                ):
+                    raise ValueError("Invalid credential or model identifier")
+                result = None
+                if self.path == "/reset":
+                    studio.reset(
+                        args.get("hardware", studio.hardware), args.get("seed")
+                    )
                 elif self.path == "/stop":
-                    bench.stop()
+                    studio.stop()
+                elif self.path == "/step":
+                    studio.step(
+                        args.get("model"), args.get("prompt"), key, provider_model
+                    )
                 else:
-                    return self.reply(404, {})
+                    result = studio.predict(
+                        args.get("model"),
+                        args.get("prompt"),
+                        args.get("observation"),
+                        key,
+                        provider_model,
+                    )
             except ProviderError as error:
                 return self.reply(error.status, {"error": error.code})
-            except (ValueError, TypeError):
-                return self.reply(422, {"error": "Invalid operation. Check your settings or reset the scene."})
-            self.reply(200, bench.view())
+            except (ValueError, TypeError, KeyError, AttributeError):
+                return self.reply(
+                    422,
+                    {"error": "Check the model, key, instruction and input format."},
+                )
+            except Exception:
+                # Provider exceptions may include headers or a payload. Never echo them to the browser.
+                return self.reply(
+                    502,
+                    {
+                        "error": "The operation could not finish. Check the connection or reset the scene."
+                    },
+                )
+            response = studio.view()
+            if result is not None:
+                response["prediction"] = result
+            self.reply(200, response)
 
-    with HTTPServer(("127.0.0.1", port), Handler) as server:
-        bench = Bench()
-        try:
-            print(f"RoboRouter Playground: http://127.0.0.1:{server.server_port}", flush=True)
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
-        finally:
-            bench.close()
+    return Handler
+
+
+def serve(port):
+    studio = Studio()
+    try:
+        with HTTPServer(("127.0.0.1", port), make_handler(studio)) as server:
+            print(
+                f"RoboRouter Playground: http://127.0.0.1:{server.server_port}",
+                flush=True,
+            )
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+    finally:
+        studio.close()

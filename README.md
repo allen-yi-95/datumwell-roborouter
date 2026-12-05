@@ -1,4 +1,4 @@
-<a href="https://datumwell.io"><img src="assets/datumwell-logo.png" alt="Datumwell" width="174"></a>
+<a href="https://datumwell.io"><img src="roborouter/playground/datumwell-logo.png" alt="Datumwell" width="174"></a>
 
 # RoboRouter Python SDK
 
@@ -75,31 +75,37 @@ Generate an example for any model by passing its ID to [make_observation.py](exa
 
 ## Run the local Playground
 
-The bundled MuJoCo scene pairs a UR5e with a Robotiq 2F-85 gripper. Install the optional dependencies and start the browser UI:
+Install the optional dependencies, start the loopback server and open [the local Playground](http://127.0.0.1:8765):
 
 ```sh
 python -m pip install -e '.[playground]'
 roborouter playground
 ```
 
-Open [the local Playground](http://127.0.0.1:8765). The first launch downloads and verifies pinned MuJoCo Menagerie assets. Later launches reuse the cache. On headless Linux, install Mesa OSMesa and set both `MUJOCO_GL=osmesa` and `PYOPENGL_PLATFORM=osmesa`.
+Select hardware, then choose a model and input. **Simulation** renders local MuJoCo physics. Offline mode uses scripted motion. A live turn sends simulated observations to your provider and applies the returned actions. **Observation file** accepts an SDK observation JSON or generates a synthetic example and shows predicted actions, channels, frame and units. File predictions do not move the simulator.
 
-| Mode | What happens when you advance one turn |
-| --- | --- |
-| **Offline · scripted motion** | The simulator runs a fixed motion locally. No credentials are required. |
-| **Poke-Aurora · provider API** | The SDK sends the instruction, wrist image and state to PokeBot, then applies the returned actions in the simulator. Set `POKE_API_KEY` before starting the Playground. |
+| Hardware | Local simulation | Live simulation model | Observation file |
+| --- | --- | --- | --- |
+| UR5e + Robotiq 2F-85 | Single arm, fruit and dishes | Poke-Aurora (single-arm endpoint) | Poke-Aurora |
+| SO-101 | Single arm, apple and plate | — | — |
+| I²RT YAM | Dual arm, apple and plate | Dream-1 | Dream-1 |
+| Franka Research 3 | Seven-axis arm, apple and plate | — | WALL with a matching Franka observation |
+| Dexmal Mirror DOS-W1 | — | — | DM0.5 |
 
-Switch between wrist and overview cameras or reset to one of ten layouts. To run a single live turn from the terminal:
+The Dream-1 scene renders three synchronized cameras and maps joint positions and gripper targets in right-arm-first order. [Dream Labs](https://dreamlabs.ai/research/dream-1/) also reports SO-101 evaluations. The bundled SO-101 scene supports offline motion. [PokeBot](https://developers.pokebot.com/docs/roboapi/latest) documents UR, Franka and dual-arm setups. The Playground’s live Poke controller uses the UR5e scene.
+
+Enter the selected provider’s API key in the password field or set its environment variable before launch. Entered keys stay in browser/process memory, and changing models or resetting clears the input. Each live turn and each file prediction uses the selected provider account. For Poke, use the single-arm provider model ID available on your account.
+
+The Playground downloads pinned [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) assets on first use and verifies their SHA-256 hashes. On headless Linux, install Mesa OSMesa and set both `MUJOCO_GL=osmesa` and `PYOPENGL_PLATFORM=osmesa`. To preview the SO-101 locally from the CLI:
 
 ```sh
-roborouter run --mode poke --layout 1 --turns 1 \
-  --prompt 'Pick up the red apple and place it on the plate.'
+roborouter run --hardware so101 --mode script --layout 1 --turns 1
 ```
 
 <details>
 <summary>What was validated in v0.1.0?</summary>
 
-In one live Poke run on layout 1, the model returned 480 actions over 12 turns. The apple moved and finished off the plate. Separately, a synthetic observation sent to each live API returned 48×14 actions for Dream-1, 50×14 for DM0.5 and 32×8 for WALL. Those three adapters are available in Python and the CLI. The bundled scene executes Poke actions.
+In one live Poke run on layout 1, the model returned 480 actions over 12 turns. The apple moved and finished off the plate. Separately, a synthetic observation sent to each live API returned 48×14 actions for Dream-1, 50×14 for DM0.5 and 32×8 for WALL. Those three adapters are available in Python and the CLI. The v0.1.0 tabletop run used the Poke adapter.
 
 </details>
 
