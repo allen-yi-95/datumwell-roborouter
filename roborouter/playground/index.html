@@ -1,57 +1,132 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RoboRouter Playground</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#18382e;background:#f5f5ee}main{max-width:1160px;margin:auto;padding:clamp(20px,5vw,64px) 20px}h1{margin:0 0 24px;font-size:clamp(28px,4vw,46px);line-height:1.1;letter-spacing:-.045em}section{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(250px,1fr);gap:32px}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#21362e;border-radius:12px}figcaption,footer{margin:10px 0;color:#4a6054}aside{display:grid;align-content:start;gap:14px}label{display:grid;gap:4px;font-weight:600}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #b0bdae;border-radius:6px;background:#fff;padding:8px 12px}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button.primary{background:#244b3d;color:white}textarea{width:100%;resize:vertical}.buttons{display:flex;gap:8px;flex-wrap:wrap}small{display:block;color:#4c5d51}pre{white-space:pre-wrap;overflow-wrap:anywhere}output{display:block;min-height:1.5em}details{margin-top:24px}@media(max-width:720px){section{grid-template-columns:1fr;gap:14px}}
-</style>
-<main><h1>RoboRouter Playground</h1><section><figure><img id="view" alt="MuJoCo tabletop view"><figcaption>UR5e · Robotiq 2F-85</figcaption>
-<div class="buttons"><button id="overview">Overview</button><button id="wrist">Wrist camera</button><button id="replay">Replay last turn</button></div></figure>
-<aside><label>Run mode<select id="mode"><option value="script">Offline · scripted motion</option><option value="poke">Poke-Aurora · provider API</option></select></label><small id="hint"></small>
-<label>Table layout<select id="layout"></select></label>
-<label>Instruction<textarea id="prompt" rows="2">Place the banana on the plate.</textarea></label>
-<div class="buttons"><button class="primary" id="step">Run one turn</button><button id="reset">Reset</button><button id="stop">End session</button></div>
-<output id="status" aria-live="polite">Loading scene…</output></aside></section>
-<details><summary>Run the same settings from the CLI</summary><pre id="cmd"></pre></details></main>
-<script>
-const el=id=>document.getElementById(id);
-let state,busy=false,camera='overview',timer;
-for(let i=0;i<10;i++)el('layout').add(new Option(String(i+1),String(i)));
-function show(){
-  clearInterval(timer);
-  el('view').src=state[camera];
-  if(state.mode)el('mode').value=state.mode;
-  if(state.prompt)el('prompt').value=state.prompt;
-  const live=el('mode').value==='poke',locked=!!state.mode;
-  el('hint').textContent=live?(state.configured?'Each turn calls your provider account.':'Set POKE_API_KEY and restart to enable live inference.'):'Fixed motion in the physics simulator. No API key needed.';
-  el('prompt').disabled=!live||busy||locked;
-  el('step').disabled=busy||!state.active||(live&&(!state.configured||!el('prompt').value.trim()));
-  el('mode').disabled=busy||locked;
-  el('stop').disabled=busy||!state.active;
-  el('reset').disabled=busy;el('layout').disabled=busy;
-  el('replay').disabled=busy||!state.frames.length;
-  const placed=Object.entries(state.placements).map(([fruit,dish])=>fruit+' → '+dish);
-  el('status').textContent=busy?'Running…':(state.active?'Turn '+state.turn+' / 12':'Session ended')+(placed.length?' · '+placed.join(', '):'');
-  const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
-  el('cmd').textContent='roborouter run --layout '+(state.seed+1)+' --turns 1 --mode '+el('mode').value+(live?' --prompt '+quote(el('prompt').value):'');
-}
-async function update(path,args={}){
-  if(busy||!state)return;
-  busy=true;show();let error;
-  try{
-    const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...args,version:state.version})});
-    const data=await r.json();
-    if(!r.ok)throw Error(data.error||'Request failed.');
-    state=data;
-  }catch(e){
-    error=e.message;
-    try{state=await (await fetch('/state')).json()}catch{}
-  }finally{busy=false;el('layout').value=String(state.seed);show();if(error)el('status').textContent=error;}
-}
-el('mode').onchange=show;el('prompt').oninput=show;
-el('step').onclick=()=>update('step',{mode:el('mode').value,prompt:el('prompt').value});
-el('reset').onclick=el('layout').onchange=()=>update('reset',{seed:Number(el('layout').value)});
-el('stop').onclick=()=>update('stop');
-for(const k of ['overview','wrist'])el(k).onclick=()=>{camera=k;show()};
-el('replay').onclick=()=>{clearInterval(timer);let i=0;timer=setInterval(()=>{if(i>=state.frames.length){show();return}el('view').src=state.frames[i++]},150)};
-fetch('/state').then(r=>r.json()).then(s=>{state=s;el('layout').value=String(s.seed);show()}).catch(()=>el('status').textContent='Could not load the local simulator.');
-</script></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="/datumwell-logo.png" />
+    <title>RoboRouter Playground · Datumwell</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script src="/studio.js" defer></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="mast-inner">
+        <a href="https://datumwell.io" target="_blank" rel="noreferrer"
+          ><img
+            src="/datumwell-logo.png"
+            width="139"
+            height="31"
+            alt="Datumwell"
+        /></a>
+        <span class="divider"></span><strong>RoboRouter</strong>
+        <a
+          class="source"
+          href="https://github.com/allen-yi-95/roborouter-sdk#readme"
+          target="_blank"
+          rel="noreferrer"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+    <main>
+      <div class="titlebar">
+        <h1>Playground</h1>
+        <span class="local"><i></i>Local workspace</span>
+      </div>
+      <div class="workspace">
+        <section class="viewer" aria-label="Simulation viewport">
+          <div class="panelbar">
+            <h2 id="scene-title">Tabletop</h2>
+            <label class="camera-label"
+              >Camera
+              <select id="camera"></select
+            ></label>
+          </div>
+          <div class="canvas">
+            <img
+              hidden
+              id="view"
+              alt="Selected robot in the local MuJoCo scene"
+            />
+            <p id="placeholder">Loading scene…</p>
+          </div>
+          <div class="viewfoot">
+            <span id="turn">Turn 0 / 12</span
+            ><button id="replay" disabled>↻ Replay turn</button>
+          </div>
+        </section>
+        <section class="controls" aria-label="Run configuration">
+          <div class="control-head">
+            <h2>Configuration</h2>
+            <button id="reset" disabled>Reset</button>
+          </div>
+          <div class="pair">
+            <label>Hardware<select id="hardware" disabled></select></label
+            ><label>Layout<select id="layout" disabled></select></label>
+          </div>
+          <label
+            >Input<select id="input" disabled>
+              <option value="scene">Simulation</option>
+              <option value="file">Observation file</option>
+            </select></label
+          >
+          <label>Model<select id="model" disabled></select></label>
+          <p id="compat" class="hint"></p>
+          <div id="credentials" hidden>
+            <label
+              ><span>Provider API key <code id="env"></code></span
+              ><input
+                id="key"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="1024"
+                placeholder="Enter your provider key"
+            /></label>
+            <small
+              >Kept in this tab for the run. Sent to the selected provider
+              through your local process.</small
+            >
+          </div>
+          <label id="variant-label" hidden
+            >Poke model ID<input
+              id="variant"
+              value="poke-aurora-mono"
+              maxlength="128"
+              spellcheck="false"
+          /></label>
+          <div id="file-label" hidden>
+            <label
+              >Observation JSON<input
+                id="file"
+                type="file"
+                accept=".json,application/json"
+            /></label>
+            <label class="sample"
+              ><input type="checkbox" id="example" />Use a synthetic
+              example</label
+            >
+          </div>
+          <label id="prompt-label"
+            >Instruction<textarea id="prompt" rows="2" maxlength="1024">
+Pick up the red apple and place it on the plate.</textarea
+            >
+          </label>
+          <div class="actions">
+            <button class="primary" id="run" disabled>Run one turn</button
+            ><button id="stop" disabled>End session</button>
+          </div>
+          <output id="status" aria-live="polite"></output>
+        </section>
+      </div>
+      <details id="result" hidden>
+        <summary>Predicted actions</summary>
+        <pre></pre>
+      </details>
+      <details id="cli">
+        <summary>Run from the CLI</summary>
+        <pre></pre>
+      </details>
+    </main>
+  </body>
+</html>

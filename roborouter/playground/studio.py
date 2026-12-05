@@ -1,0 +1,133 @@
+"""Browser and CLI control of local physics and provider predictions."""
+
+import os
+from uuid import uuid4
+
+from ..contracts import MODELS
+from ..sdk import RoboRouter
+from .bench import Bench
+from .hardware import HARDWARE, JointScene
+
+
+class Studio:
+    def __init__(self):
+        self.scene = None
+        self.hardware = None
+        self.reset("ur5e", 0)
+
+    def reset(self, hardware, seed):
+        if (
+            not isinstance(hardware, str)
+            or hardware not in HARDWARE
+            or type(seed) is not int
+            or not 0 <= seed < 10
+        ):
+            raise ValueError("Unknown hardware or layout")
+        if hardware != self.hardware:
+            new = None
+            if hardware == "ur5e":
+                new = Bench()
+            elif HARDWARE[hardware]["scene"]:
+                new = JointScene(hardware)
+            if self.scene:
+                self.scene.close()
+            self.scene = new
+        if self.scene:
+            self.scene.reset(seed)
+        self.hardware, self.seed = hardware, seed
+        self.turn, self.frames, self.placements = 0, [], {}
+        self.model, self.prompt, self.active = None, None, True
+        self.version = uuid4().hex
+        self.refresh()
+
+    def refresh(self):
+        if isinstance(self.scene, Bench):
+            view = self.scene.view()
+            self.cameras = {k: view[k] for k in ("overview", "wrist")}
+            self.frames, self.placements = view["frames"], view["placements"]
+        else:
+            self.cameras = self.scene.views() if self.scene else {}
+
+    def view(self):
+        return dict(
+            hardware=self.hardware,
+            hardware_options=HARDWARE,
+            models={
+                k: {"env": v.env, "configured": bool(os.getenv(v.env))}
+                for k, v in MODELS.items()
+            },
+            turn=self.turn,
+            seed=self.seed,
+            active=self.active,
+            model=self.model,
+            prompt=self.prompt,
+            version=self.version,
+            cameras=self.cameras,
+            frames=self.frames,
+            placements=self.placements,
+        )
+
+    def step(self, model, prompt, api_key=None, provider_model=None):
+        if not self.active or not self.scene or self.turn >= 12:
+            raise ValueError("Reset the scene to run another turn.")
+        if model != "script" and model != HARDWARE[self.hardware]["live"]:
+            raise ValueError("This pair has no simulation action adapter.")
+        if not isinstance(prompt, str) or not 0 < len(prompt.strip()) <= 1024:
+            raise ValueError("Enter an instruction.")
+        if self.model and (model, prompt) != (self.model, self.prompt):
+            raise ValueError("Reset before changing model or instruction.")
+        connected = isinstance(self.scene, Bench) and self.scene.session is not None
+        if model != "script" and not (
+            connected or api_key or os.getenv(MODELS[model].env)
+        ):
+            raise ValueError("Enter the provider key or set the environment variable.")
+        self.version = uuid4().hex
+        try:
+            if isinstance(self.scene, Bench):
+                mode = "script" if model == "script" else "poke"
+                self.scene.step(
+                    mode, prompt, api_key=api_key, provider_model=provider_model
+                )
+            elif model == "script":
+                self.frames = self.scene.offline_turn(self.turn)
+            else:
+                result = RoboRouter({model: api_key}).infer(
+                    model=model,
+                    instruction=prompt,
+                    observation=self.scene.dream_observation(),
+                )
+                self.frames = self.scene.apply_dream(result.actions)
+            self.model, self.prompt = model, prompt
+            self.turn += 1
+            self.active = self.turn < 12
+            self.refresh()
+        except Exception:
+            self.active = False
+            raise
+
+    def predict(self, model, prompt, observation, key, provider_model=None):
+        if model not in HARDWARE[self.hardware]["inference"]:
+            raise ValueError("Select hardware matching the observation contract.")
+        self.version = uuid4().hex
+        result = RoboRouter({model: key}).infer(
+            model=model,
+            instruction=prompt,
+            observation=observation,
+            provider_model=provider_model,
+        )
+        return {
+            "channels": result.action_spec.channels,
+            "units": result.action_spec.units,
+            "frame": result.action_spec.frame,
+            "actions": result.actions,
+        }
+
+    def stop(self):
+        if isinstance(self.scene, Bench):
+            self.scene.stop()
+        self.active = False
+        self.version = uuid4().hex
+
+    def close(self):
+        if self.scene:
+            self.scene.close()

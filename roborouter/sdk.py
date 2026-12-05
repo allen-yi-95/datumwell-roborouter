@@ -21,7 +21,7 @@ class RoboRouter:
     def from_env(cls):
         return cls()
 
-    def infer(self, *, model, instruction, observation):
+    def infer(self, *, model, instruction, observation, provider_model=None):
         """Request one action chunk without applying it. Never retries an inference."""
         model = model.removeprefix("rr/")
         if model not in MODELS:
@@ -43,7 +43,7 @@ class RoboRouter:
 
             actions = wall(key, instruction, state, images)
         else:
-            with PokeSession(key, os.environ.get("PLATFORM_MODEL")) as session:
+            with PokeSession(key, provider_model or os.environ.get("PLATFORM_MODEL")) as session:
                 actions = session.infer(instruction, state, images["wrist"][0])
             cleanup = "closed"
         return Prediction(actions, spec, cleanup)

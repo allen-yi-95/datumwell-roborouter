@@ -34,14 +34,15 @@ class Bench:
         self.version = uuid4().hex
         self.active = True
 
-    def step(self, mode, prompt):
+    def step(self, mode, prompt, *, api_key=None, provider_model=None):
         if not self.active or self.turn >= 12:
             raise ValueError("Reset the scene to start a new run.")
         if mode not in ("script", "poke") or not isinstance(prompt, str) or not 0 < len(prompt.strip()) <= 1024:
             raise ValueError("Choose a mode and enter a short instruction.")
         if self.mode and (mode, prompt) != (self.mode, self.prompt):
             raise ValueError("Reset before changing the task or mode.")
-        if mode == "poke" and not os.getenv(POKE_KEY_ENV):
+        key = api_key or os.getenv(POKE_KEY_ENV)
+        if mode == "poke" and not self.session and not key:
             raise ValueError(f"Set {POKE_KEY_ENV} before starting the Playground.")
         self.mode, self.prompt = mode, prompt
         try:
@@ -52,7 +53,7 @@ class Bench:
                 actions = [target] * 18
             else:
                 if self.session is None:
-                    self.session = self.factory(os.environ[POKE_KEY_ENV], os.getenv("PLATFORM_MODEL")).__enter__()
+                    self.session = self.factory(key, provider_model or os.getenv("PLATFORM_MODEL")).__enter__()
                 actions = self.session.infer(prompt, self.frame["state"], self.frame["wrist"])
             self.frame = self.sim.tick(self.frame["checkpoint"], actions, self.seed)
             if self.session:
