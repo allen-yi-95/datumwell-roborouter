@@ -14,7 +14,7 @@ license-files = ["LICENSE", "licenses/*/LICENSE"]
 dependencies = ["msgpack>=1.1,<2", "websockets>=15,<16", "httpx>=0.28,<0.29", "pillow>=10"]
 
 [project.urls]
-Homepage = "https://github.com/allen-yi-95/roborouter-sdk"
+Homepage = "https://github.com/allen-yi-95/datumwell-roborouter"
 Organization = "https://datumwell.io"
 
 [project.optional-dependencies]

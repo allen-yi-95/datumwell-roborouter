@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rename the GitHub repository to `datumwell-roborouter` and update the installation guide, Playground link and package homepage.
+
 - Add SO-101, dual YAM and Franka FR3 simulation scenes. The Datumwell Playground supports provider-key entry, model selection, live Poke/UR5e and Dream-1/YAM turns, and recorded-observation predictions across all four adapters.
 
 - Rename the Poke-Aurora credential from `PLATFORM_API_KEY` to `POKE_API_KEY` in the SDK, CLI and Playground. Set the new variable to your existing provider key.
