@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Rename the GitHub repository to `datumwell-roborouter` and update the installation guide, Playground link and package homepage.
+- Run all four policies on all ten simulated hardware profiles. Add six simplified dual-arm scenes and bimanual Dream end-effector control. Reserve recommendation labels for hardware-specific provider contracts.
+
 - Include an offline physics replay of a live Dream-1 dual-YAM orange-to-bowl run with local grip retention.
 
 - Make the local run budget a user-selected positive number of turns. Include five additional hardware profiles in the shared Hardware selector for every model and constrain SO-101 gripper predictions to the simulated actuator limits.
