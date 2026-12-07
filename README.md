@@ -82,6 +82,20 @@ python -m pip install -e '.[playground]'
 roborouter playground
 ```
 
+### Replay the three filmed demos
+
+After installing the Playground extra, these checks run recorded provider actions through local physics. No provider key is required.
+
+| Model and scene | Run locally | Success check |
+| --- | --- | --- |
+| WALL · Franka Panda | `roborouter replay-wall`, or open **Recorded grasp · WALL × Franka Panda** in the Playground | Both fingers stay in contact with the free block at least 5 cm above its starting height |
+| Poke-Aurora · UR5e + Robotiq | `python examples/replay_poke_pick_place.py` | The released cube settles on the blue target |
+| Dream-1 · dual YAM | `python examples/replay_dream_pick_place.py /path/to/dream_examples/yam_mujoco` | The orange is lifted, released and settles in the bowl. Supply the reference scene from Dream Labs’ `dreamlabs` 1.0.47 distribution |
+
+The WALL recording contains two 32-action chunks at 15 Hz. The initially open hand starts aligned over the block on a 14 cm surface. Local grip control retains closing pressure after two-finger contact until the model commands opening. The recording used a Franka Panda. Select Franka Research 3 to try a fresh WALL call in the FR3 scene. Both controllers interpret WALL positions at the bare flange and jaw closure as 0 open, 1 closed.
+
+### Try your own instruction
+
 Select hardware, then choose a model and input. **Simulation** renders local MuJoCo physics. Offline mode uses scripted motion. A live turn sends simulated observations to your provider and applies the returned actions. **Observation file** accepts an SDK observation JSON or generates a synthetic example and shows predicted actions, channels, frame and units. File predictions do not move the simulator.
 
 Hardware, model and input are independent. Every hardware option offers local simulation and recorded observations with every provider. **Recommended** marks a hardware-specific API contract: the current DM0.5 endpoint requests Mirror, and the WALL endpoint requests Franka. You may still try either on any simulated arm. Poke and Dream have no hardware recommendation label.
@@ -112,6 +126,10 @@ The robot meshes come from MuJoCo Menagerie. Datumwell authors the tabletop prop
 In Simulation, **Run** continues from the current turn until the selected turn limit (a positive whole number, default 12). **Run one turn** advances once. **Stop** finishes the in-flight turn and ends the session. A failed request stops the loop without a retry.
 
 Leave the API key field blank to use the selected provider’s environment variable from the shell that launched the Playground. Enter a key to override it for this run. Entered keys stay in browser/process memory, and changing models or resetting clears the input. Each live turn and each file prediction uses the selected provider account. For Poke, use the single-arm provider model ID available on your account.
+
+Start directly in a different scene with `roborouter playground --hardware so101`. Only the selected robot’s assets are prepared. Both interfaces suggest a task using the objects and containers in the selected scene. Edit the instruction or pass `--prompt` to override it. Leave the Poke model variant empty to use `PLATFORM_MODEL` or the provider's single available model.
+
+**Run from the CLI** shows the command for the original layout. After a live simulation turn, use **Download last model input** and run `roborouter infer-saved last-input.json` from the download directory. The file contains the submitted observation, camera frames and instruction. This makes a new provider call in a fresh session, so its actions may differ. Keep the file local if the observations are private.
 
 The Playground downloads pinned [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) assets on first use and verifies their SHA-256 hashes. On headless Linux, install Mesa OSMesa and set both `MUJOCO_GL=osmesa` and `PYOPENGL_PLATFORM=osmesa`. To run a live SO-101 grasp with your Dream Labs key, set `DREAM1_API_KEY` and run `roborouter run --hardware so101 --mode dream-1 --turns 12 --prompt "Pick up the red apple."`. To preview offline:
 

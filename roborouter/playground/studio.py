@@ -14,7 +14,7 @@ from .render_scene import display_pose
 from .bench import Bench
 from .transfer import DreamDualArm, Transfer
 from .arm_scene import CHAINS
-from .props import CATALOG, body_name, default_assets, selection
+from .props import CATALOG, body_name, default_assets, default_instruction, selection
 from .hardware import HARDWARE, JointScene
 
 
@@ -23,12 +23,12 @@ class PlacementError(ValueError):
 
 
 class Studio:
-    def __init__(self):
+    def __init__(self, hardware="ur5e", seed=0, assets=None):
         self.dream = None
         self.transfer = None
         self.scene = None
         self.hardware = None
-        self.reset("ur5e", 0)
+        self.reset(hardware, seed, assets)
 
     def reset(self, hardware, seed, assets=None):
         if (
@@ -47,6 +47,9 @@ class Studio:
         if hardware != self.hardware or ids != self.assets:
             new = None
             if hardware == "ur5e":
+                from .install_assets import main as install_ur5e
+
+                install_ur5e()
                 new = Bench(assets=ids)
             else:
                 new = JointScene(hardware, ids)
@@ -56,6 +59,7 @@ class Studio:
             self.scene = new
             self.scene_id = uuid4().hex
         self.close_policy()
+        self.last_input = self.input_id = None
         self.assets = ids
         if self.scene:
             self.scene.reset(seed)
@@ -165,6 +169,8 @@ class Studio:
             engine=mujoco.__version__,
             scene_id=self.scene_id,
             assets=list(self.assets),
+            default_instruction=default_instruction(self.assets),
+            input_id=self.input_id,
             catalog={k: {"label": p.label, "kind": p.kind} for k, p in CATALOG.items()},
             movable=self.movable(),
             hardware_options=HARDWARE,
@@ -215,6 +221,13 @@ class Studio:
         if isinstance(self.scene, Bench):
             self.scene.max_turns = self.max_turns
         physics.on_frame = on_frame
+        def record(observation, native=False):
+            self.input_id = uuid4().hex
+            self.last_input = dict(model=model, instruction=prompt, observation=observation,
+                                   format="dream-native" if native else "sdk")
+            if model == "poke-aurora" and (provider_model or os.getenv("PLATFORM_MODEL")):
+                self.last_input["provider_model"] = provider_model or os.getenv("PLATFORM_MODEL")
+
         try:
             dedicated = (model == "poke-aurora" and self.hardware == "ur5e") or (
                 model == "dream-1" and (self.hardware in ("so101", "yam") or self.hardware in CHAINS)
@@ -223,10 +236,12 @@ class Studio:
                 if self.transfer is None:
                     self.transfer = Transfer(self.scene, self.hardware, model)
                 self.frames = self.transfer.turn(
-                    prompt, api_key, provider_model, on_frame
+                    prompt, api_key, provider_model, on_frame, record
                 )
             elif isinstance(self.scene, Bench):
                 mode = "script" if model == "script" else "poke"
+                if mode == "poke":
+                    record({"state": self.scene.frame["state"], "images": {"wrist": self.scene.frame["wrist"]}})
                 self.scene.step(
                     mode, prompt, api_key=api_key, provider_model=provider_model
                 )
@@ -238,12 +253,14 @@ class Studio:
                     self.dream = controller(
                         self.scene, api_key or os.environ[MODELS[model].env]
                     )
-                self.frames = self.dream.turn(prompt)
+                self.frames = self.dream.turn(prompt, lambda obs: record(obs, native=True))
             else:
+                obs = self.scene.dream_observation()
+                record(obs)
                 result = RoboRouter({model: api_key}).infer(
                     model=model,
                     instruction=prompt,
-                    observation=self.scene.dream_observation(),
+                    observation=obs,
                 )
                 self.frames = self.scene.apply_dream(result.actions)
             self.model, self.prompt = model, prompt

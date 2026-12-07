@@ -59,6 +59,17 @@ def default_assets(hardware):
     return ("apple", "plate")
 
 
+def default_instruction(assets):
+    item = next((CATALOG[k].label.lower() for k in assets if CATALOG[k].kind == "object"), None)
+    vessel = next((k for k in assets if CATALOG[k].kind == "container"), None)
+    if not item:
+        return ""
+    if not vessel:
+        return f"Pick up the {item}."
+    prep = "on" if vessel in ("plate", "tray") else "in"
+    return f"Pick up the {item} and place it {prep} the {CATALOG[vessel].label.lower()}."
+
+
 def selection(ids):
     if not isinstance(ids, (list, tuple)) or not all(
         isinstance(i, str) and i in CATALOG for i in ids

@@ -101,7 +101,7 @@
           <label id="variant-label" hidden
             >Poke model ID<input
               id="variant"
-              value="poke-aurora-mono"
+              placeholder="Use local model setting"
               maxlength="128"
               spellcheck="false"
           /></label>
@@ -140,7 +140,16 @@ Pick up the red apple and place it on the plate.</textarea
       </details>
       <details id="cli">
         <summary>Run from the CLI</summary>
+        <span id="cli-mode"></span>
         <pre></pre>
+        <div id="last-input" hidden><a download="last-input.json">Download last model input</a>
+          <code>roborouter infer-saved last-input.json</code>
+          <small>Runs the saved observation in a fresh provider session.</small>
+        </div>
+      </details>
+      <details id="wall-demo"><summary>Recorded grasp · WALL × Franka Panda</summary>
+        <button type="button" id="wall-replay">Replay in local physics</button>
+        <output id="wall-score" aria-live="polite"></output><img id="wall-film" hidden alt="Franka Panda lifting the red block"/>
       </details>
     </main>
   </body>

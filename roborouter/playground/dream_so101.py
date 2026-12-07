@@ -57,9 +57,12 @@ class DreamEEFSession:
         self.session_id = None
         self.window = deque(maxlen=9)
         self.ticks = 0
-    def turn(self, prompt):
+    def turn(self, prompt, on_input=None):
         window = self.window.copy()
         window.append(self.camera_pair())
+        observation = self.observation(prompt, window)
+        if on_input:
+            on_input(observation)
         reply = post(
             self.http,
             "get_action",
@@ -67,7 +70,7 @@ class DreamEEFSession:
                 "checkpoint": CHECKPOINT,
                 "session_id": self.session_id,
                 "reset": False,
-                "observation": self.observation(prompt, window),
+                "observation": observation,
             },
         )
         status = reply.get("status", {}).get("code", "")

@@ -149,6 +149,8 @@ def make_handler(studio, dispatch=lambda fn: fn()):
                     "application/octet-stream",
                     encoding="gzip",
                 )
+            if studio.input_id and self.path == f"/input/{studio.input_id}.json":
+                return self.reply(200, studio.last_input)
             if self.path == "/state":
                 return self.reply(200, studio.view())
             self.reply(404, {})
@@ -162,7 +164,7 @@ def make_handler(studio, dispatch=lambda fn: fn()):
                 return self.reply(403, {})
             if self.headers.get_content_type() != "application/json":
                 return self.reply(415, {})
-            if self.path not in ("/step", "/reset", "/stop", "/predict", "/place"):
+            if self.path not in ("/step", "/reset", "/stop", "/predict", "/place", "/replay-wall"):
                 return self.reply(404, {})
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -192,6 +194,9 @@ def make_handler(studio, dispatch=lambda fn: fn()):
                     for v in (key, provider_model)
                 ):
                     raise ValueError("Invalid credential or model identifier")
+                if self.path == "/replay-wall":
+                    from .wall_replay import animated_replay
+                    return self.reply(200, animated_replay())
                 result = None
                 if self.path == "/reset":
                     studio.reset(
@@ -257,8 +262,8 @@ def make_handler(studio, dispatch=lambda fn: fn()):
     return Handler
 
 
-def serve(port, studio=None):
-    studio = Studio() if studio is None else studio
+def serve(port, studio=None, *, hardware="ur5e"):
+    studio = Studio(hardware) if studio is None else studio
     jobs = Queue()
 
     # HTTP preconnects and static downloads run independently. All native

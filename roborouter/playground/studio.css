@@ -356,3 +356,5 @@ main {
 #asset-groups img { width:100%; aspect-ratio:1.8; object-fit:cover; }
 .asset-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; }
 .asset-actions button { flex-shrink:0; font-size:12px; }
+#wall-film { max-width: 100%; height: auto; }
+#wall-score, #last-input small { display: block; }

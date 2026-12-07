@@ -12,6 +12,7 @@ from ..poke import PokeSession
 from ..sdk import RoboRouter
 from .arm_scene import CHAINS
 from .bench import Bench
+from .franka import FrankaControl
 from .dream_so101 import DreamEEFSession, JOINTS, SIZE, targets
 from .tabletop import jpeg
 
@@ -117,6 +118,10 @@ class Transfer:
     def __init__(self, scene, hardware, model):
         self.scene, self.model, self.hardware = scene, model, hardware
         self.right = Arm(scene, hardware)
+        self.franka = None
+        if hardware == "fr3" and model == "wall-oss-1.0":
+            self.franka = FrankaControl(self.right.m, self.right.d, "attachment_site", self.right.act,
+                                        ("hand_left_finger", "hand_right_finger"), "hand_actuator8", "fr3_link0")
         self.left = Arm(scene, hardware, "left") if not isinstance(scene, Bench) and scene.dual else None
         self.poke = None
         self.steps = 0
@@ -146,7 +151,7 @@ class Transfer:
         return self.scene.image(cam, size)
 
     def observation(self):
-        p, r = self.right.pose()
+        p, r = self.franka.pose() if self.franka else self.right.pose()
         size = MODELS[self.model].size
         wrist = self.image("right", size)
         if self.model in ("poke-aurora", "wall-oss-1.0"):
@@ -160,7 +165,7 @@ class Transfer:
                 "state": [
                     *p.tolist(),
                     *Rotation.from_matrix(r).as_quat().tolist(),
-                    self.right.opening(),
+                    1 - self.right.opening() if self.model == "wall-oss-1.0" else self.right.opening(),
                 ],
                 "images": images,
             }
@@ -209,8 +214,11 @@ class Transfer:
             if self.model == "poke-aurora":
                 pos = self.home + self.axes.T @ (pos - self.origin)
                 rot = self.axes.T @ rot @ self.tool.T
-            self.right.set_pose(pos, rot)
-            self.right.set_opening(row[7])
+            if self.franka:
+                self.franka.command(pos, rot, row[7], 1 - self.right.opening())
+            else:
+                self.right.set_pose(pos, rot)
+                self.right.set_opening(1 - row[7] if self.model == "wall-oss-1.0" else row[7])
         else:
             dream = self.model == "dream-1"
             arms = (self.right, self.left) if dream else (self.left, self.right)
@@ -229,12 +237,17 @@ class Transfer:
         if isinstance(self.scene, Bench):
             for _ in range(ticks):
                 self.scene.sim._step()
+        elif self.franka:
+            for _ in range(ticks):
+                self.franka.step()
         else:
             mujoco.mj_step(self.right.m, self.right.d, nstep=ticks)
         mujoco.mj_forward(self.right.m, self.right.d)
 
-    def turn(self, prompt, key, variant, on_frame):
+    def turn(self, prompt, key, variant, on_frame, on_input=None):
         obs = self.observation()
+        if on_input:
+            on_input(obs)
         if self.model == "poke-aurora":
             if self.poke is None:
                 self.poke = PokeSession(

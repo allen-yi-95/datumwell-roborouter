@@ -211,12 +211,8 @@ function syncLibrary() {
       }
       root.append(group);
     }
-    const item = state.assets.find(id => state.catalog[id].kind === "object");
-    const vessel = state.assets.find(id => state.catalog[id].kind === "container");
-    if (item && vessel && byId("prompt").value.trim() === suggestedPrompt) {
-      const prep = ["plate", "tray"].includes(vessel) ? "on" : "in";
-      suggestedPrompt = "Pick up the " + state.catalog[item].label.toLowerCase() +
-        " and place it " + prep + " the " + state.catalog[vessel].label.toLowerCase() + ".";
+    if (byId("prompt").value.trim() === suggestedPrompt) {
+      suggestedPrompt = state.default_instruction;
       byId("prompt").value = suggestedPrompt;
     }
   }
@@ -328,6 +324,10 @@ function controls() {
   const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
   const cli = byId("cli");
   cli.hidden = !supported;
+  byId("last-input").hidden = !state.input_id || file;
+  if (state.input_id) byId("last-input").querySelector("a").href = "/input/" + state.input_id + ".json";
+  byId("cli-mode").textContent = file ? "Use this observation file" : "Start from the original layout";
+
   cli.querySelector("pre").textContent =
     (model === "poke-aurora" && byId("variant").value
       ? "export PLATFORM_MODEL=" + quote(byId("variant").value) + "\n"
@@ -338,7 +338,7 @@ function controls() {
     (file
       ? "roborouter infer --model " +
         model +
-        " --observation observation.json --instruction " +
+        " --observation " + quote(byId("example").checked ? "observation.json" : byId("file").files[0]?.name || "observation.json") + " --instruction " +
         quote(byId("prompt").value)
       : "roborouter run --hardware " +
         state.hardware +
@@ -561,3 +561,24 @@ fetch("/state")
     byId("placeholder").textContent = "Scene unavailable.";
     byId("run-reason").textContent = "Could not load the local scene. Restart the Playground and refresh.";
   });
+
+byId("wall-replay").onclick = async () => {
+  const button = byId("wall-replay"), score = byId("wall-score"), image = byId("wall-film");
+  button.disabled = true;
+  image.hidden = true;
+  score.textContent = "Replaying 64 recorded actions locally…";
+  try {
+    const res = await fetch("/replay-wall", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({version: state.version})});
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error || "Replay failed.");
+    score.textContent = (result.success ? "Grasp verified" : "Grasp incomplete") +
+      " · " + (result.peak_lift_m * 100).toFixed(1) + " cm lift · " + result.bilateral_hold_s.toFixed(1) + " s two-finger hold";
+    image.src = result.animation;
+    image.hidden = false;
+  } catch (err) {
+    score.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+};

@@ -78,9 +78,13 @@ def dream(key, prompt, state, images, eef, *, transport=None):
         )
     for name, frames in images.items():
         observation["video." + name] = [f.split(",", 1)[1] for f in frames]
+    return dream_request(key, observation, transport=transport)
+
+
+def dream_request(key, observation, *, transport=None, native=False):
     headers = {
         "Authorization": "Bearer " + key,
-        "Dream-Client-Version": "1.0.14",
+        "Dream-Client-Version": "1.1.12" if native else "1.0.14",
         "User-Agent": "dream-client/1.0.14 " + uuid4().hex[:8],
     }
     checkpoint = "dreamlabs/dream-1-beta"
@@ -109,7 +113,7 @@ def dream(key, prompt, state, images, eef, *, transport=None):
                 raise ProviderError(502, "dream_rejected")
             if not valid_id:
                 raise ValueError("Missing Dream session")
-            actions = decode_dream(value["actions"])
+            actions = value["actions"] if native else decode_dream(value["actions"])
         finally:
             if valid_id:
                 try:
