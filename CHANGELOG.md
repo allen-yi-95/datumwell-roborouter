@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move the public repository and its clone, CI and Playground links to the Datumwell GitHub organization.
+
 - Replay the filmed WALL / Franka Panda grasp locally with the two recorded model outputs. The Playground and CLI measure bilateral finger contact and lift in MuJoCo. The live FR3 adapter now uses WALL's base-frame flange target, measured jaw closure and contact-based grip retention.
 - Include the filmed Poke / UR5e action trace and offline placement check. All three filmed examples have physics replay instructions.
 - Share scene-aware instructions between CLI and Playground, load robot assets on demand, respect the local Poke model selection and surface provider-specific failures. Download a simulation turn's exact input and send it in a fresh CLI session.

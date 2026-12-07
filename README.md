@@ -2,7 +2,7 @@
 
 # Datumwell RoboRouter
 
-[![Tests](https://github.com/allen-yi-95/datumwell-roborouter/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/allen-yi-95/datumwell-roborouter/actions/workflows/test.yml)
+[![Tests](https://github.com/datumwell/datumwell-roborouter/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/datumwell/datumwell-roborouter/actions/workflows/test.yml)
 
 RoboRouter is [Datumwell](https://datumwell.io)’s open-source Python SDK for robotics inference. Send a task instruction, camera images and robot state to a supported model. The SDK returns predicted actions with their coordinate frame, channel order and units. Requests go directly to the provider using your own API key.
 
@@ -13,7 +13,7 @@ RoboRouter is [Datumwell](https://datumwell.io)’s open-source Python SDK for r
 Requires Python 3.12 or later. Install from the repository to use the examples alongside the SDK.
 
 ```sh
-git clone https://github.com/allen-yi-95/datumwell-roborouter.git
+git clone https://github.com/datumwell/datumwell-roborouter.git
 cd datumwell-roborouter
 python3.12 -m venv .venv
 . .venv/bin/activate
