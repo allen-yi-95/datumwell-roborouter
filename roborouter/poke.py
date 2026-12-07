@@ -97,9 +97,15 @@ class PokeProvider:
         try:
             r = self.client.request(method, path, json=body)
         except httpx.RequestError:
-            raise ProviderError(502, "upstream_outcome_unknown") from None
+            raise ProviderError(502, "Poke connection interrupted. The request may have reached the provider; check usage before retrying.") from None
         if not r.is_success:
-            raise ProviderError(502, "upstream_rejected")
+            messages = {
+                401: "Poke rejected the API key. Check POKE_API_KEY.",
+                403: "Poke denied access. Check model access for this key.",
+                429: "Poke rate limit reached. Wait before trying again.",
+                503: "Poke is temporarily unavailable. Try again later.",
+            }
+            raise ProviderError(r.status_code, messages.get(r.status_code, f"poke_http_{r.status_code}"))
         try:
             return r.json(), r.headers.get("X-Request-ID"), (time.monotonic() - started) * 1000
         except ValueError:

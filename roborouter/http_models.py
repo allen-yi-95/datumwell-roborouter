@@ -6,11 +6,20 @@ from .contracts import vector
 from .poke import ProviderError
 
 
+class UpstreamUnavailable(ProviderError):
+    """The provider explicitly returned 503 instead of an action response."""
+
+    def __init__(self):
+        super().__init__(503, "upstream_http_503")
+
+
 def post(client, path, body):
     try:
         response = client.post(path, json=body)
     except httpx.RequestError as exc:
         raise ProviderError(502, "upstream_outcome_unknown") from exc
+    if response.status_code == 503:
+        raise UpstreamUnavailable()
     if not response.is_success:
         raise ProviderError(
             response.status_code, f"upstream_http_{response.status_code}"
@@ -69,9 +78,13 @@ def dream(key, prompt, state, images, eef, *, transport=None):
         )
     for name, frames in images.items():
         observation["video." + name] = [f.split(",", 1)[1] for f in frames]
+    return dream_request(key, observation, transport=transport)
+
+
+def dream_request(key, observation, *, transport=None, native=False):
     headers = {
         "Authorization": "Bearer " + key,
-        "Dream-Client-Version": "1.0.14",
+        "Dream-Client-Version": "1.1.12" if native else "1.0.14",
         "User-Agent": "dream-client/1.0.14 " + uuid4().hex[:8],
     }
     checkpoint = "dreamlabs/dream-1-beta"
@@ -100,7 +113,7 @@ def dream(key, prompt, state, images, eef, *, transport=None):
                 raise ProviderError(502, "dream_rejected")
             if not valid_id:
                 raise ValueError("Missing Dream session")
-            actions = decode_dream(value["actions"])
+            actions = value["actions"] if native else decode_dream(value["actions"])
         finally:
             if valid_id:
                 try:

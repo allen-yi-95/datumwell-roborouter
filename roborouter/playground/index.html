@@ -43,6 +43,7 @@
             ></label>
           </div>
           <div class="canvas">
+            <canvas id="orbit" hidden aria-label="Interactive 3D scene. Drag to orbit and scroll to zoom."></canvas>
             <img
               hidden
               id="view"
@@ -50,10 +51,20 @@
             />
             <p id="placeholder">Loading scene…</p>
           </div>
+          <div id="sensors" class="sensors" hidden aria-label="Live simulation cameras"></div>
           <div class="viewfoot">
-            <span id="turn">Turn 0 / 12</span
+            <span id="orbit-hint" class="hint" role="status"></span>
+            <span id="turn">Turn 0</span
             ><button id="replay" disabled>↻ Replay turn</button>
           </div>
+          <details id="library" open hidden>
+            <summary>Tabletop assets <span id="asset-count"></span></summary>
+            <div id="asset-groups"></div>
+            <div class="asset-actions">
+              <span class="hint" id="asset-note" role="status"></span>
+              <button id="apply-assets" type="button" disabled>Apply selection</button>
+            </div>
+          </details>
         </section>
         <section class="controls" aria-label="Run configuration">
           <div class="control-head">
@@ -84,14 +95,13 @@
                 placeholder="Enter your provider key"
             /></label>
             <small
-              >Kept in this tab for the run. Sent to the selected provider
-              through your local process.</small
+              >Leave blank to use the environment variable shown above.</small
             >
           </div>
           <label id="variant-label" hidden
             >Poke model ID<input
               id="variant"
-              value="poke-aurora-mono"
+              placeholder="Use local model setting"
               maxlength="128"
               spellcheck="false"
           /></label>
@@ -112,10 +122,15 @@
 Pick up the red apple and place it on the plate.</textarea
             >
           </label>
+          <label id="limit-label">Turn limit
+            <input id="turn-limit" type="number" min="1" step="1" value="12" />
+          </label>
           <div class="actions">
-            <button class="primary" id="run" disabled>Run one turn</button
+            <button class="primary" id="continuous" aria-describedby="run-reason" disabled>Run</button>
+            <button id="run" aria-describedby="run-reason" disabled>Run one turn</button
             ><button id="stop" disabled>End session</button>
           </div>
+          <p class="hint" id="run-reason" role="status">Loading the local scene…</p>
           <output id="status" aria-live="polite"></output>
         </section>
       </div>
@@ -125,7 +140,16 @@ Pick up the red apple and place it on the plate.</textarea
       </details>
       <details id="cli">
         <summary>Run from the CLI</summary>
+        <span id="cli-mode"></span>
         <pre></pre>
+        <div id="last-input" hidden><a download="last-input.json">Download last model input</a>
+          <code>roborouter infer-saved last-input.json</code>
+          <small>Runs the saved observation in a fresh provider session.</small>
+        </div>
+      </details>
+      <details id="wall-demo"><summary>Recorded grasp · WALL × Franka Panda</summary>
+        <button type="button" id="wall-replay">Replay in local physics</button>
+        <output id="wall-score" aria-live="polite"></output><img id="wall-film" hidden alt="Franka Panda lifting the red block"/>
       </details>
     </main>
   </body>
